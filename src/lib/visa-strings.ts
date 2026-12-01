@@ -133,6 +133,8 @@ export const visaStrings = [
   "Departure date",
   "Return date",
   "Trip type",
+  "Select visa type",
+  "Select destination first",
   "Passenger",
   "Full name (exactly as in passport)",
   "Select nationality",

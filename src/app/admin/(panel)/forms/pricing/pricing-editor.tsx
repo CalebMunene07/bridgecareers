@@ -20,10 +20,11 @@ const routeTiers = [
 export function PricingEditor({ pricing }: { pricing: Pricing }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(savePricingAction, { ok: false, message: "" });
   const [visaFees, setVisaFees] = useState(() => pricing.visaFees.map((f) => row({ label: f.label, amount: String(f.amount) })));
-  const [visaTypes, setVisaTypes] = useState(() => pricing.visaTypes.map((t) => row({ name: t.name, employment: t.employment })));
+  const [visaTypes, setVisaTypes] = useState(() => pricing.visaTypes.map((t) => row({ name: t.name, employment: t.employment, fee: String(t.fee) })));
   const [routeFees, setRouteFees] = useState(() => Object.fromEntries(routeTiers.map((t) => [t.key, String(pricing.routeFees[t.key])])));
-  const [countryFees, setCountryFees] = useState(() => pricing.countryVisaFees.map((f) => row({ label: f.label, amount: String(f.amount) })));
-  const [defaultVisaFee, setDefaultVisaFee] = useState(String(pricing.defaultVisaFee));
+  const [countryVisas, setCountryVisas] = useState(() =>
+    pricing.countryVisas.map((c) => row({ country: c.country, visas: c.visas.map((v) => row({ name: v.name, fee: String(v.fee) })) })),
+  );
   const [vatRate, setVatRate] = useState(String(pricing.vatRate));
   const [cvDownloadFee, setCvDownloadFee] = useState(String(pricing.cvDownloadFee));
   const [applicationFee, setApplicationFee] = useState(String(pricing.applicationFee));
@@ -35,10 +36,9 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
 
   const payload = JSON.stringify({
     visaFees: visaFees.map(({ label, amount }) => ({ label, amount })),
-    visaTypes: visaTypes.map(({ name, employment }) => ({ name, employment })),
+    visaTypes: visaTypes.map(({ name, employment, fee }) => ({ name, employment, fee })),
     routeFees,
-    countryVisaFees: countryFees.map(({ label, amount }) => ({ label, amount })),
-    defaultVisaFee,
+    countryVisas: countryVisas.map((c) => ({ country: c.country, visas: c.visas.map(({ name, fee }) => ({ name, fee })) })),
     vatRate,
     cvDownloadFee,
     applicationFee,
@@ -100,69 +100,97 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
       </section>
 
       <section className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
-        <h2 className="font-bold text-brand-dark">Visa fee by destination country</h2>
+        <h2 className="font-bold text-brand-dark">Visas and prices by destination country</h2>
         <p className="mt-1 text-sm text-slate-500">
-          The visa fee in USD for each destination. The applicant&apos;s fee is picked automatically from their destination and charged online with Paystack,
-          together with the fixed fees above, the air ticket fee and VAT.
+          Every country has its own visas and prices. When an applicant picks a destination, the visa dropdown shows exactly the visas listed here for that
+          country, with their prices. Countries you don&apos;t list use the standard visa types below. VAT is added to the total at checkout.
         </p>
-        <div className="mt-4 space-y-2">
-          {countryFees.map((f) => (
-            <div key={f.row} className="flex gap-2">
-              <select
-                aria-label="Destination country"
-                value={f.label}
-                onChange={(e) => setCountryFees((all) => all.map((x) => (x.row === f.row ? { ...x, label: e.target.value } : x)))}
-                className={input}
-              >
-                <option value="">Choose a country</option>
-                {countryNames.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+        <div className="mt-4 space-y-4">
+          {countryVisas.map((c) => (
+            <div key={c.row} className="rounded-xl border border-slate-200 p-4">
+              <div className="flex gap-2">
+                <select
+                  aria-label="Destination country"
+                  value={c.country}
+                  onChange={(e) => setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, country: e.target.value } : x)))}
+                  className={input}
+                >
+                  <option value="">Choose a country</option>
+                  {countryNames.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => setCountryVisas((all) => all.filter((x) => x.row !== c.row))} className="shrink-0 rounded-md px-2 text-sm font-medium text-red-600 hover:bg-red-50">
+                  Remove country
+                </button>
+              </div>
+              <div className="mt-3 space-y-2">
+                {c.visas.map((v) => (
+                  <div key={v.row} className="flex gap-2">
+                    <input
+                      aria-label="Visa name"
+                      value={v.name}
+                      onChange={(e) =>
+                        setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: x.visas.map((y) => (y.row === v.row ? { ...y, name: e.target.value } : y)) } : x)))
+                      }
+                      placeholder="e.g. Tourist visa"
+                      className={`${input} flex-1`}
+                    />
+                    <input
+                      aria-label="Visa fee in USD"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={v.fee}
+                      onChange={(e) =>
+                        setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: x.visas.map((y) => (y.row === v.row ? { ...y, fee: e.target.value } : y)) } : x)))
+                      }
+                      placeholder="USD"
+                      className={`${input} w-28 shrink-0`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: x.visas.filter((y) => y.row !== v.row) } : x)))}
+                      className="shrink-0 rounded-md px-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 ))}
-              </select>
-              <input
-                aria-label="Visa fee in USD"
-                type="number"
-                min="0"
-                step="0.01"
-                value={f.amount}
-                onChange={(e) => setCountryFees((all) => all.map((x) => (x.row === f.row ? { ...x, amount: e.target.value } : x)))}
-                placeholder="USD"
-                className={`${input} w-32 shrink-0`}
-              />
-              <button type="button" onClick={() => setCountryFees((all) => all.filter((x) => x.row !== f.row))} className="shrink-0 rounded-md px-2 text-sm font-medium text-red-600 hover:bg-red-50">
-                Remove
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: [...x.visas, row({ name: "", fee: "" })] } : x)))}
+                  className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand ring-1 ring-brand hover:bg-brand hover:text-white"
+                >
+                  + Add visa
+                </button>
+              </div>
             </div>
           ))}
           <button
             type="button"
-            onClick={() => setCountryFees((all) => [...all, row({ label: "", amount: "" })])}
+            onClick={() =>
+              setCountryVisas((all) => [...all, row({ country: "", visas: visaTypes.filter((t) => t.name.trim()).map((t) => row({ name: t.name, fee: t.fee })) })])
+            }
             className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand ring-1 ring-brand hover:bg-brand hover:text-white"
           >
-            + Add country
+            + Add country (starts with the standard visas)
           </button>
-          {err("countryVisaFees")}
+          {err("countryVisas")}
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-medium">
-            Visa fee for any other country (USD)
-            <input type="number" min="0" step="0.01" value={defaultVisaFee} onChange={(e) => setDefaultVisaFee(e.target.value)} className={`${input} mt-1`} />
-            {err("defaultVisaFee")}
-          </label>
-          <label className="block text-sm font-medium">
-            VAT / tax on visa applications (%)
-            <input type="number" min="0" max="100" step="0.01" value={vatRate} onChange={(e) => setVatRate(e.target.value)} className={`${input} mt-1`} />
-            {err("vatRate")}
-          </label>
-        </div>
+        <label className="mt-5 block max-w-xs text-sm font-medium">
+          VAT / tax on visa applications (%)
+          <input type="number" min="0" max="100" step="0.01" value={vatRate} onChange={(e) => setVatRate(e.target.value)} className={`${input} mt-1`} />
+          {err("vatRate")}
+        </label>
       </section>
 
       <section className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
         <h2 className="font-bold text-brand-dark">Visa types</h2>
         <p className="mt-1 text-sm text-slate-500">
-          The choices in the &quot;Visa type&quot; dropdown on the visa application form. The first one is selected by default. Untick
+          The standard visas and their fee in USD, used for every destination country that has no list of its own above. Untick
           &quot;Asks employment details&quot; for types where applicants shouldn&apos;t be asked about their job, such as a student visa. Past
           applications keep the type they were submitted with.
         </p>
@@ -175,6 +203,16 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
                 onChange={(e) => setVisaTypes((all) => all.map((x) => (x.row === t.row ? { ...x, name: e.target.value } : x)))}
                 placeholder="e.g. Work visa"
                 className={`${input} min-w-48 flex-1`}
+              />
+              <input
+                aria-label="Standard visa fee in USD"
+                type="number"
+                min="0"
+                step="0.01"
+                value={t.fee}
+                onChange={(e) => setVisaTypes((all) => all.map((x) => (x.row === t.row ? { ...x, fee: e.target.value } : x)))}
+                placeholder="USD"
+                className={`${input} w-28 shrink-0`}
               />
               <label className="flex shrink-0 items-center gap-2 text-sm text-slate-700">
                 <input
@@ -209,7 +247,7 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
           ))}
           <button
             type="button"
-            onClick={() => setVisaTypes((all) => [...all, row({ name: "", employment: true })])}
+            onClick={() => setVisaTypes((all) => [...all, row({ name: "", employment: true, fee: "0" })])}
             className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand ring-1 ring-brand hover:bg-brand hover:text-white"
           >
             + Add visa type

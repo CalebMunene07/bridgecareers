@@ -6,7 +6,9 @@ import { findCountry } from "@/lib/countries";
 export type Fee = { label: string; amount: number };
 export type PaymentMethod = { id: string; label: string; note: string; mark: string };
 /** A visa type applicants can choose. `employment` is false when the form should skip the employment questions (e.g. a student visa). */
-export type VisaTypeOption = { name: string; employment: boolean };
+export type VisaTypeOption = { name: string; employment: boolean; /** Visa fee in USD, used for destinations without their own list. */ fee: number };
+/** The visas offered for one destination country, each with its own visa fee in USD. */
+export type CountryVisas = { country: string; visas: { name: string; fee: number }[] };
 
 /** Air ticket booking service fee tiers in USD (excludes the airline fare). */
 export type RouteFees = { sameCountry: number; sameContinent: number; europeNorthAmerica: number; other: number };
@@ -17,10 +19,8 @@ export type Pricing = {
   /** Visa types in the dropdown on the visa form, edited in Admin → Forms → Pricing & payment. */
   visaTypes: VisaTypeOption[];
   routeFees: RouteFees;
-  /** Visa fee in USD per destination country (label = country name), charged on top of the fixed fees above. */
-  countryVisaFees: Fee[];
-  /** Visa fee in USD for destinations missing from the table above. */
-  defaultVisaFee: number;
+  /** Visa types and prices per destination country. Countries not listed use the standard `visaTypes`. */
+  countryVisas: CountryVisas[];
   /** VAT / tax in percent added to the visa application total (0 = none). */
   vatRate: number;
   /** Extra service fee in USD added when the client chooses a return trip (0 = same fee as one way). */
@@ -37,15 +37,17 @@ export type Pricing = {
 export const defaultPricing: Pricing = {
   visaFees: [{ label: "Processing fee", amount: 50 }],
   visaTypes: [
-    { name: "Work visa", employment: true },
-    { name: "Skilled worker visa", employment: true },
-    { name: "Seasonal work visa", employment: true },
-    { name: "Care visa", employment: true },
-    { name: "Student visa", employment: false },
+    { name: "Visit visa", employment: true, fee: 0 },
+    { name: "Business visa", employment: true, fee: 0 },
+    { name: "Work visa", employment: true, fee: 0 },
+    { name: "Student visa", employment: false, fee: 0 },
+    { name: "Medical visa", employment: true, fee: 0 },
+    { name: "Family and spousal visa", employment: true, fee: 0 },
+    { name: "Tourist visa", employment: true, fee: 0 },
+    { name: "Refugee and asylum visa", employment: true, fee: 0 },
   ],
   routeFees: { sameCountry: 15, sameContinent: 25, europeNorthAmerica: 45, other: 60 },
-  countryVisaFees: [],
-  defaultVisaFee: 0,
+  countryVisas: [],
   vatRate: 0,
   returnTripFee: 0,
   processingTime: "15 – 20 business days",
@@ -59,7 +61,14 @@ export const defaultPricing: Pricing = {
   paymentInstructions: "",
 };
 
-export const visaTypeNames = (p: Pricing) => p.visaTypes.map((v) => v.name);
+/** The visas offered for a destination, with their fees: the country's own list when the admin set one, otherwise the standard list. */
+export function visaTypesFor(p: Pricing, country: string): { name: string; fee: number }[] {
+  const own = p.countryVisas.find((c) => c.country === country);
+  if (own && own.visas.length > 0) return own.visas;
+  return p.visaTypes.map((v) => ({ name: v.name, fee: v.fee }));
+}
+
+export const visaTypeNames = (p: Pricing, country: string) => visaTypesFor(p, country).map((v) => v.name);
 
 /** Employment details are asked for every visa type except those marked otherwise (by default, a student visa). */
 export const asksEmployment = (p: Pricing, visaType: string) =>
@@ -76,8 +85,8 @@ export function feesTotal(fees: Fee[]) {
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** Everything charged for a visa application, in USD: the destination's visa fee, the fixed fees, the air ticket booking fee and VAT. */
-export function visaQuote(p: Pricing, origin: string, destination: string) {
-  const countryFee = p.countryVisaFees.find((f) => f.label === destination)?.amount ?? p.defaultVisaFee;
+export function visaQuote(p: Pricing, origin: string, destination: string, visaType: string) {
+  const countryFee = visaTypesFor(p, destination).find((v) => v.name === visaType)?.fee ?? 0;
   const fixed = feesTotal(p.visaFees);
   const ticket = routeFee(p.routeFees, origin, destination);
   const subtotal = cents(countryFee + fixed + ticket);

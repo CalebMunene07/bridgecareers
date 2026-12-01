@@ -18,7 +18,7 @@ import {
 } from "@/components/visa/form-parts";
 import { countryNames, dialOptions, findCountry } from "@/lib/countries";
 import { CUSTOM_FILE_TYPES, customIn, getFormDef, isRequired, shown, type FormLayout } from "@/lib/forms";
-import { asksEmployment, ROUTE_FEES_NOTE, routeFeesVars, visaQuote, visaTypeNames, type Pricing } from "@/lib/pricing";
+import { asksEmployment, ROUTE_FEES_NOTE, routeFeesVars, visaQuote, visaTypesFor, type Pricing } from "@/lib/pricing";
 import {
   applicantCounts,
   DOC_ACCEPT,
@@ -85,7 +85,7 @@ export function VisaForm({
   const startCountry = initialCountry && destinationNames.includes(initialCountry) ? initialCountry : "";
 
   const [step, setStep] = useState(0);
-  const [values, setValues] = useState<Values>(() => emptyValues(startCountry, layout, pricing.paymentMethods[0]?.id ?? "", pricing.visaTypes[0]?.name ?? ""));
+  const [values, setValues] = useState<Values>(() => emptyValues(startCountry, layout, pricing.paymentMethods[0]?.id ?? "", ""));
   const [docs, setDocs] = useState<Partial<Record<DocKey, File>>>({});
   const [extraFiles, setExtraFiles] = useState<Record<string, File | undefined>>({});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -135,16 +135,48 @@ export function VisaForm({
 
   const errors = { ...serverErrors, ...clientErrors };
   const docSize = [...Object.values(docs), ...Object.values(extraFiles)].reduce((sum, f) => sum + (f?.size ?? 0), 0);
-  const quote = visaQuote(pricing, values.originCountry, values.country);
+  const countryVisas = visaTypesFor(pricing, values.country);
+  const quote = visaQuote(pricing, values.originCountry, values.country, values.visaType);
   const ticketFee = quote.ticket;
   const total = values.country && ticketFee ? quote.total : null;
 
+
   const show = (key: string) => shown(layout, key);
   const req = (key: string) => isRequired(layout, key);
+
+  const summaryCard = (
+    <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
+      <h2 className="flex items-center gap-2 font-bold text-brand-dark">
+        <Icon name="file" className="h-5 w-5 text-brand" />
+        {L("Application summary")}
+      </h2>
+      <dl className="mt-3 divide-y divide-slate-100">
+        <SummaryRow label={L("Visa type")} value={L(values.visaType)} />
+        <SummaryRow label={L("Destination country")} value={L(values.country)} />
+        <SummaryRow label={L("Processing time")} value={L(pricing.processingTime)} />
+        {show("applicants") && <SummaryRow label={L("Number of applicants")} value={values.applicants} />}
+      </dl>
+      <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">{L("Fee breakdown")}</p>
+      <dl className="mt-1 divide-y divide-slate-100">
+        <SummaryRow label={L("Visa fee")} value={values.country && values.visaType ? usd(quote.countryFee) : L("Select visa type")} />
+        {pricing.visaFees.map((f) => (
+          <SummaryRow key={f.label} label={L(f.label)} value={usd(f.amount)} />
+        ))}
+        <SummaryRow label={L("Air ticket booking fee")} value={ticketFee ? usd(ticketFee) : L("Select origin")} />
+        {pricing.vatRate > 0 && total ? <SummaryRow label={`${L("VAT")} (${pricing.vatRate}%)`} value={usd(quote.vat)} /> : null}
+        <SummaryRow label={L("Total amount")} value={total ? usd(total) : L("Select origin")} strong />
+      </dl>
+      <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+        <Icon name="shield" className="h-4 w-4 text-brand" />
+        {L("Paid later via a secure link from our team")}
+      </p>
+    </div>
+  );
+
   const employed = asksEmployment(pricing, values.visaType);
 
   const set = (key: string) => (value: string) => {
-    setValues((v) => ({ ...v, [key]: value }));
+    setValues((v) => ({ ...v, [key]: value, ...(key === "country" ? { visaType: "" } : {}) }));
     setClientErrors((e) => {
       if (!e[key]) return e;
       const next = { ...e };
@@ -502,7 +534,14 @@ export function VisaForm({
                   <Select id="country" value={values.country} onChange={set("country")} error={errors.country} placeholder={L("Select destination country")} options={tr(destinationNames)} />
                 </F>
                 <F id="visaType" label={L("Visa type")} errors={errors} layout={layout}>
-                  <Select id="visaType" value={values.visaType} onChange={set("visaType")} error={errors.visaType} options={tr(visaTypeNames(pricing))} />
+                  <Select
+                    id="visaType"
+                    value={values.visaType}
+                    onChange={set("visaType")}
+                    error={errors.visaType}
+                    placeholder={values.country ? L("Select visa type") : L("Select destination first")}
+                    options={values.country ? countryVisas.map((x) => ({ value: x.name, label: `${L(x.name)} – ${usd(x.fee)}` })) : []}
+                  />
                 </F>
                 <F id="startDate" label={L("Preferred start date")} errors={errors} layout={layout}>
                   <TextInput id="startDate" type="date" min={today()} value={values.startDate} onChange={set("startDate")} error={errors.startDate} />
@@ -670,6 +709,7 @@ export function VisaForm({
                 ))}
                 {customRows("documents")}
               </ReviewBlock>
+              <div className="lg:hidden">{summaryCard}</div>
             </div>
           )}
 
@@ -764,32 +804,7 @@ export function VisaForm({
         </form>
 
         <aside className="space-y-4 lg:sticky lg:top-28">
-          <div className="rounded-2xl bg-white p-6 ring-1 ring-slate-200">
-            <h2 className="flex items-center gap-2 font-bold text-brand-dark">
-              <Icon name="file" className="h-5 w-5 text-brand" />
-              {L("Application summary")}
-            </h2>
-            <dl className="mt-3 divide-y divide-slate-100">
-              <SummaryRow label={L("Visa type")} value={L(values.visaType)} />
-              <SummaryRow label={L("Destination country")} value={L(values.country)} />
-              <SummaryRow label={L("Processing time")} value={L(pricing.processingTime)} />
-              {show("applicants") && <SummaryRow label={L("Number of applicants")} value={values.applicants} />}
-            </dl>
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">{L("Fee breakdown")}</p>
-            <dl className="mt-1 divide-y divide-slate-100">
-              <SummaryRow label={L("Visa fee")} value={values.country ? usd(quote.countryFee) : L("Select destination")} />
-              {pricing.visaFees.map((f) => (
-                <SummaryRow key={f.label} label={L(f.label)} value={usd(f.amount)} />
-              ))}
-              <SummaryRow label={L("Air ticket booking fee")} value={ticketFee ? usd(ticketFee) : L("Select origin")} />
-              {pricing.vatRate > 0 && total ? <SummaryRow label={`${L("VAT")} (${pricing.vatRate}%)`} value={usd(quote.vat)} /> : null}
-              <SummaryRow label={L("Total amount")} value={total ? usd(total) : L("Select origin")} strong />
-            </dl>
-            <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-              <Icon name="shield" className="h-4 w-4 text-brand" />
-              {L("Paid later via a secure link from our team")}
-            </p>
-          </div>
+          {summaryCard}
           <div className="rounded-2xl bg-brand-dark p-6 text-white">
             <h2 className="font-bold">{L("Need a hand?")}</h2>
             <p className="mt-1 text-sm text-white/80">{L("Our team can help you prepare the right documents.")}</p>

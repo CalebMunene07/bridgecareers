@@ -8,7 +8,7 @@ import { countryNames } from "@/lib/countries";
 import { customFormSlugTaken, deleteCustomForm, getCustomFormById, saveCustomForm, type CustomForm } from "@/lib/custom-forms-repo";
 import { CUSTOM_KEY, customFieldTypes, getFormDef, type CustomField, type FormSettings } from "@/lib/forms";
 import { saveFormSettings } from "@/lib/forms-repo";
-import type { Fee, PaymentMethod, Pricing, RouteFees, VisaTypeOption } from "@/lib/pricing";
+import type { CountryVisas, Fee, PaymentMethod, Pricing, RouteFees, VisaTypeOption } from "@/lib/pricing";
 import { savePricing } from "@/lib/pricing-repo";
 import { slugify } from "@/lib/text";
 
@@ -175,7 +175,12 @@ export async function savePricingAction(_prev: ActionState, formData: FormData):
       break;
     }
     seenTypes.add(name.toLowerCase());
-    visaTypes.push({ name, employment: t?.employment !== false });
+    const fee = amount(t?.fee);
+    if (fee === null) {
+      errors.visaTypes = `Enter the visa fee in USD for "${name}" (0 for none).`;
+      break;
+    }
+    visaTypes.push({ name, employment: t?.employment !== false, fee });
   }
   if (visaTypes.length === 0) errors.visaTypes = "Keep at least one visa type.";
 
@@ -187,21 +192,32 @@ export async function savePricingAction(_prev: ActionState, formData: FormData):
   if (cvDownloadFee === null) errors.cvDownloadFee = "Enter an amount in USD.";
   const returnTripFee = amount(raw.returnTripFee);
   if (returnTripFee === null) errors.returnTripFee = "Enter an amount in USD (0 for no extra fee).";
-  const countryVisaFees: Fee[] = [];
+  const countryVisas: CountryVisas[] = [];
   const seenCountries = new Set<string>();
-  for (const f of Array.isArray(raw.countryVisaFees) ? (raw.countryVisaFees as Record<string, unknown>[]) : []) {
-    const label = str(f?.label, 80);
-    if (!label && !String(f?.amount ?? "").trim()) continue;
-    const value = amount(f?.amount);
-    if (!countryNames.includes(label) || value === null || seenCountries.has(label)) {
-      errors.countryVisaFees = "Every row needs a country from the list (once) and an amount in USD.";
+  for (const c of Array.isArray(raw.countryVisas) ? (raw.countryVisas as Record<string, unknown>[]) : []) {
+    const country = str(c?.country, 80);
+    const list: { name: string; fee: number }[] = [];
+    const seenNames = new Set<string>();
+    for (const v of Array.isArray(c?.visas) ? (c.visas as Record<string, unknown>[]) : []) {
+      const name = str(v?.name, 80);
+      if (!name && !String(v?.fee ?? "").trim()) continue;
+      const fee = amount(v?.fee);
+      if (!name || fee === null || seenNames.has(name.toLowerCase())) {
+        errors.countryVisas = `${country || "A country"}: every visa needs a different name and a fee in USD.`;
+        break;
+      }
+      seenNames.add(name.toLowerCase());
+      list.push({ name, fee });
+    }
+    if (errors.countryVisas) break;
+    if (!country && list.length === 0) continue;
+    if (!countryNames.includes(country) || seenCountries.has(country)) {
+      errors.countryVisas = "Choose each country once, from the list.";
       break;
     }
-    seenCountries.add(label);
-    countryVisaFees.push({ label, amount: value });
+    seenCountries.add(country);
+    countryVisas.push({ country, visas: list });
   }
-  const defaultVisaFee = amount(raw.defaultVisaFee);
-  if (defaultVisaFee === null) errors.defaultVisaFee = "Enter an amount in USD (0 for none).";
   const vat = Number(raw.vatRate);
   if (String(raw.vatRate ?? "").trim() === "" || !Number.isFinite(vat) || vat < 0 || vat > 100) errors.vatRate = "Enter a percentage from 0 to 100.";
   const applicationFee = amount(raw.applicationFee);
@@ -226,8 +242,7 @@ export async function savePricingAction(_prev: ActionState, formData: FormData):
     visaFees,
     visaTypes,
     routeFees: tiers as RouteFees,
-    countryVisaFees,
-    defaultVisaFee: defaultVisaFee!,
+    countryVisas,
     vatRate: Math.round(vat * 100) / 100,
     returnTripFee: returnTripFee!,
     processingTime: str(raw.processingTime, 80),

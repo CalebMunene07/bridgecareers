@@ -424,7 +424,7 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
 
   const country = text(formData, "country");
   if (country && !countryNames.includes(country)) errors.country = "Choose a destination from the list.";
-  if (text(formData, "visaType") && !visaTypeNames(pricing).includes(text(formData, "visaType"))) errors.visaType = "Choose a visa type.";
+  if (text(formData, "visaType") && !visaTypeNames(pricing, country).includes(text(formData, "visaType"))) errors.visaType = "Choose a visa type available for this destination.";
   if (text(formData, "applicants") && !applicantCounts.includes(text(formData, "applicants"))) errors.applicants = "Choose the number of applicants.";
   if (text(formData, "paymentMethod") && !pricing.paymentMethods.some((m) => m.id === text(formData, "paymentMethod"))) {
     errors.paymentMethod = "Choose a payment method.";
@@ -452,7 +452,7 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
   }
 
   const origin = text(formData, "originCountry");
-  const quote = visaQuote(pricing, origin, country);
+  const quote = visaQuote(pricing, origin, country, text(formData, "visaType"));
   const name = [text(formData, "firstName"), text(formData, "middleName"), text(formData, "lastName")].filter(Boolean).join(" ");
   const phone = `${findCountry(text(formData, "phoneCountry"))?.dial ?? ""} ${text(formData, "phone")}`.trim();
   const address = [
@@ -464,7 +464,7 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
     .filter(Boolean)
     .join("\n");
   const fees = [
-    `Visa fee (${country}): ${usd(quote.countryFee)}`,
+    `${text(formData, "visaType")} fee (${country}): ${usd(quote.countryFee)}`,
     ...pricing.visaFees.map((f) => `${f.label}: ${usd(f.amount)}`),
     `Air ticket booking fee (${origin} → ${country}): ${usd(quote.ticket)}`,
     ...(pricing.vatRate > 0 ? [`VAT (${pricing.vatRate}%): ${usd(quote.vat)}`] : []),
