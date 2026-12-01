@@ -1,0 +1,1 @@
+self.__REACT_LOADABLE_MANIFEST='{"components/cv/cv-builder-loader.tsx -> @/components/cv/cv-builder":{"id":7966,"files":["static/chunks/8500-f4d7bfbe7500f274.js","static/chunks/7966.0671d3546fa6ee80.js"]}}';

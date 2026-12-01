@@ -1,0 +1,1 @@
+globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/admin/privacy-export/route"]={"moduleLoading":{"prefix":"/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"/home/classicmster/Documents/Projects/bridgecareers/src/app/admin/privacy-export/route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};
