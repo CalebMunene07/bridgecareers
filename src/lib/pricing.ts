@@ -88,7 +88,7 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 export function visaQuote(p: Pricing, origin: string, destination: string, visaType: string) {
   const countryFee = visaTypesFor(p, destination).find((v) => v.name === visaType)?.fee ?? 0;
   const fixed = feesTotal(p.visaFees);
-  const ticket = routeFee(p.routeFees, origin, destination);
+ const ticket = 0;
   const subtotal = cents(countryFee + fixed + ticket);
   const vat = cents((subtotal * (p.vatRate || 0)) / 100);
   return { countryFee, fixed, ticket, subtotal, vat, total: cents(subtotal + vat) };
