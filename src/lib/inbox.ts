@@ -43,6 +43,7 @@ export const inboxTypes: InboxType[] = [
       { field: "phone", label: "Phone" },
       { field: "location", label: "Location" },
       { field: "job", label: "Job" },
+      { field: "cvCode", label: "CV Maker code (find the CV under CV downloads)" },
       { field: "message", label: "Cover note", long: true },
       { field: "applicationFee", label: "Application fee" },
       { field: "paymentStatus", label: "Payment status" },

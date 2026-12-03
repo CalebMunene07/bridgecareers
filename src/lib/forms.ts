@@ -137,7 +137,6 @@ export const formDefs: FormDef[] = [
       { key: "email", label: "Email", required: true },
       { key: "phone", label: "Phone", required: true },
       { key: "location", label: "Current location", required: false },
-      { key: "cv", label: "CV (uploads are turned away; applicants use the CV Maker)", required: false },
       { key: "message", label: "Cover note", required: false },
     ],
   },

@@ -161,10 +161,26 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
   const layout = await getFormLayout("application");
   const errors = validate(formData, requiredFields(layout, "application", ["cv"]));
 
-  // Uploaded CVs are never accepted: applicants make a standard CV with the CV Maker.
+  // Uploaded CVs are never accepted. The applicant makes a standard CV with the (paid) CV Maker and enters the code it gives them.
   const upload = formData.get("cv");
-  if (shown(layout, "cv") && upload instanceof File && upload.size > 0) {
+  if (upload instanceof File && upload.size > 0) {
     errors.cv = "We don't accept uploaded CVs. Please create a standard CV with our CV Maker (/cv-maker).";
+  }
+  const cvCode = normalizeUnlockCode(text(formData, "cvCode"));
+  let cvDownloadId: unknown;
+  if (!cvCode) {
+    errors.cvCode = "Enter the CV code you received after making your CV with our CV Maker.";
+  } else if (!errors.cv) {
+    try {
+      const found = await (await getDb())
+        .collection(collections.cvDownloads)
+        .findOne({ unlockCode: cvCode, awaitingPayment: { $ne: true } }, { projection: { _id: 1 } });
+      if (found) cvDownloadId = found._id;
+      else errors.cvCode = "We couldn't find a paid CV with that code. Make your CV with our CV Maker first, then enter the code here.";
+    } catch (error) {
+      console.error("Couldn't check CV code", error);
+      return { ok: false, message: "Something went wrong. Please try again in a moment." };
+    }
   }
   const custom = readCustom(layout, formData, errors);
   if (Object.keys(errors).length > 0) return invalid(errors);
@@ -196,6 +212,8 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
     collections.applications,
     {
       ...fields(formData, ["job", "name", "email", "phone", "location", "message"]),
+      cvCode,
+      cvDownloadId,
       ...(payOnline ? { applicationFee: usd(pricing.applicationFee), paymentMethod: "Paystack" } : {}),
       ...files,
     },
@@ -208,6 +226,7 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
         ["Name", text(formData, "name")],
         ["Email", text(formData, "email")],
         ["Phone", text(formData, "phone")],
+        ["CV Maker code", cvCode],
         ...customAlert(custom),
       ],
     },

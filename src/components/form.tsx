@@ -15,6 +15,10 @@ export type Field = {
   hint?: string;
   full?: boolean; // span both columns
   /** A file field that turns every upload away and sends the applicant somewhere else instead. */
+  /** A link shown beside the label, e.g. to the page where the applicant gets what this field asks for. */
+  link?: { href: string; label: string };
+  /** Pre-fills an empty field from this browser's localStorage key. */
+  storageKey?: string;
   reject?: { message: string; href: string; linkLabel: string };
 };
 
@@ -35,6 +39,19 @@ export function Form({
   ui?: { submitted: string; sending: string; select: string; pay?: string };
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: false, message: "" });
+  const storageFields = fields.filter((f) => f.storageKey);
+  useEffect(() => {
+    for (const f of storageFields) {
+      try {
+        const el = document.getElementById(`f-${f.name}`) as HTMLInputElement | null;
+        const saved = localStorage.getItem(f.storageKey!);
+        if (el && !el.value && saved) el.value = saved;
+      } catch {
+        // Storage unavailable: the applicant types the value in.
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [turnedAway, setTurnedAway] = useState<Record<string, boolean>>({});
 
   // After a fee-based form is saved, go straight to the secure payment page.
@@ -84,6 +101,11 @@ export function Form({
               {field.label}
               {field.required && <span className="text-red-600"> *</span>}
             </label>
+            {field.link && (
+              <a href={field.link.href} className="ml-3 text-sm font-semibold text-brand underline">
+                {field.link.label} →
+              </a>
+            )}
             {field.type === "textarea" ? (
               <textarea rows={5} {...common} />
             ) : field.type === "select" ? (

@@ -64,6 +64,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
   const days = daysUntilClose(job);
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const date = (iso: string) => formatPosted(iso, locale);
+  const cvFee = (await getPricing()).cvDownloadFee;
   const applyFee = open && (await paystackEnabled()) ? (await getPricing()).applicationFee : 0;
 
   const related = (await getPublishedJobs()).filter((j) => j.industry === job.industry && j.slug !== job.slug).slice(0, 2);
@@ -136,7 +137,18 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
             {open ? (
               <div id="apply" className="scroll-mt-24 rounded-2xl bg-muted p-6 sm:p-8">
                 <h2 className="text-2xl font-bold text-brand-dark">{t("Apply for this job")}</h2>
-                <p className="mt-2 text-slate-600">{t("It only takes a couple of minutes.")}</p>
+                <p className="mt-2 text-slate-600">{t("The application itself is free.")}</p>
+                <div className="mt-4 rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
+                  <p className="font-semibold text-brand-dark">{t("How to apply")}</p>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">
+                    <li>
+                      {t("Uploaded CVs are not accepted. First create your standard CV with our")}{" "}
+                      <Link href="/cv-maker" className="font-semibold text-brand underline">{t("CV Maker")}</Link>{" "}
+                      {t("and pay {fee} to get your CV.", { fee: `USD ${cvFee.toFixed(2)}` })}
+                    </li>
+                    <li>{t("You receive a CV code. Come back here and enter it below, then finish your application.")}</li>
+                  </ol>
+                </div>
                 {applyFee > 0 && (
                   <p className="mt-2 text-sm font-medium text-brand-dark">
                     {t("Application fee: {fee}. You'll pay securely online with Paystack after you submit.", { fee: `USD ${applyFee.toFixed(2)}` })}
@@ -154,17 +166,14 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
                       { name: "phone", label: "Phone", type: "tel", required: true },
                       { name: "location", label: "Current location" },
                       {
-                        name: "cv",
-                        label: "CV",
-                        type: "file",
-                        accept: ".pdf,.doc,.docx",
+                        name: "cvCode",
+                        label: "Your CV Maker code",
+                        placeholder: "XXXX-XXXX-XXXX",
+                        required: true,
                         full: true,
-                        hint: "We only accept a standard CV made with our CV Maker, not uploaded files.",
-                        reject: {
-                          message: "We don't accept uploaded CVs. Please create a standard CV with our CV Maker instead.",
-                          href: "/cv-maker",
-                          linkLabel: "Make my CV",
-                        },
+                        storageKey: "bridge-cv-unlock",
+                        link: { href: "/cv-maker", label: "Make my CV" },
+                        hint: "We don't accept uploaded CVs. Make your CV with our CV Maker and pay for it; the code you receive goes here.",
                       },
                       { name: "message", label: "Cover note", type: "textarea" },
                     ]}
