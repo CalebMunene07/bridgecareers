@@ -155,11 +155,16 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
                       { name: "location", label: "Current location" },
                       {
                         name: "cv",
-                        label: "CV (PDF or Word, max 4 MB)",
+                        label: "CV",
                         type: "file",
-                        required: true,
                         accept: ".pdf,.doc,.docx",
                         full: true,
+                        hint: "We only accept a standard CV made with our CV Maker, not uploaded files.",
+                        reject: {
+                          message: "We don't accept uploaded CVs. Please create a standard CV with our CV Maker instead.",
+                          href: "/cv-maker",
+                          linkLabel: "Make my CV",
+                        },
                       },
                       { name: "message", label: "Cover note", type: "textarea" },
                     ]}

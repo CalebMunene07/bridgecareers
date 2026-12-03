@@ -6,7 +6,7 @@ import { getT } from "@/lib/translate";
 /** Hides, requires and adds fields as set in Admin → Forms. Custom fields go at the end. */
 function applyLayout(fields: Field[], layout: FormLayout): Field[] {
   return [
-    ...fields.filter((f) => shown(layout, f.name)).map((f) => ({ ...f, required: isRequired(layout, f.name) })),
+    ...fields.filter((f) => shown(layout, f.name)).map((f) => ({ ...f, required: f.reject ? false : isRequired(layout, f.name) })),
     ...layout.custom.map(
       (c): Field => ({
         name: c.key,
@@ -53,6 +53,7 @@ export async function TForm({
         label: t(f.label),
         placeholder: f.placeholder ? t(f.placeholder) : undefined,
         hint: f.hint ? t(f.hint) : undefined,
+        reject: f.reject ? { ...f.reject, message: t(f.reject.message), linkLabel: t(f.reject.linkLabel) } : undefined,
         options: f.options?.map((o) => (typeof o === "string" ? { value: o, label: t(o) } : { value: o.value, label: t(o.label) })),
       }))}
     />

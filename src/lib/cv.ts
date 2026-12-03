@@ -1,6 +1,7 @@
 // CV maker data model, shared by the builder (client) and the submit action (server).
 
 export const cvTemplates = [
+  { id: "europass", name: "Europass style" },
   { id: "modern", name: "Modern" },
   { id: "classic", name: "Classic" },
   { id: "minimal", name: "Minimal" },
@@ -8,7 +9,7 @@ export const cvTemplates = [
 
 export type CvTemplate = (typeof cvTemplates)[number]["id"];
 
-export const cvAccents = ["#0b4f6c", "#1f2937", "#7c3aed", "#b91c1c", "#047857", "#c2410c"];
+export const cvAccents = ["#0e4194", "#0b4f6c", "#1f2937", "#7c3aed", "#b91c1c", "#047857", "#c2410c"];
 
 export type Experience = {
   id: string;
@@ -45,6 +46,10 @@ export type CvData = {
     location: string;
     website: string;
     summary: string;
+    /** Passport-size photo as a small JPEG data URL, or "". */
+    photo: string;
+    dateOfBirth: string;
+    nationality: string;
   };
   experience: Experience[];
   education: Education[];
@@ -60,9 +65,9 @@ export function newId() {
 }
 
 export const emptyCv: CvData = {
-  template: "modern",
+  template: "europass",
   accent: cvAccents[0],
-  personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "" },
+  personal: { name: "", title: "", email: "", phone: "", location: "", website: "", summary: "", photo: "", dateOfBirth: "", nationality: "" },
   experience: [],
   education: [],
   skills: [],
@@ -71,7 +76,7 @@ export const emptyCv: CvData = {
 };
 
 export const exampleCv: CvData = {
-  template: "modern",
+  template: "europass",
   accent: cvAccents[0],
   personal: {
     name: "Chanda Mwila",
@@ -80,6 +85,9 @@ export const exampleCv: CvData = {
     phone: "+260 970 000 000",
     location: "Lusaka, Zambia",
     website: "",
+    photo: "",
+    dateOfBirth: "1994-03-12",
+    nationality: "Zambian",
     summary:
       "Organised logistics coordinator with five years' experience running warehouse and distribution operations. Known for improving pick accuracy, cutting delivery times and building reliable shift teams.",
   },

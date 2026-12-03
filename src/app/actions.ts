@@ -3,7 +3,7 @@
 import { randomInt } from "node:crypto";
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import { storeCv, storeFile } from "@/lib/cv-storage";
+import { storeFile } from "@/lib/cv-storage";
 import { countryNames, findCountry } from "@/lib/countries";
 import { collections, DatabaseNotConfiguredError, getDb } from "@/lib/db";
 import { CUSTOM_FILE_TYPES, getFormDef, isRequired, shown, type FormId, type FormLayout } from "@/lib/forms";
@@ -40,12 +40,6 @@ export type FormState = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_CV_BYTES = 4 * 1024 * 1024;
-const CV_TYPES = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
 
 function text(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -167,18 +161,14 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
   const layout = await getFormLayout("application");
   const errors = validate(formData, requiredFields(layout, "application", ["cv"]));
 
+  // Uploaded CVs are never accepted: applicants make a standard CV with the CV Maker.
   const upload = formData.get("cv");
-  const cv = shown(layout, "cv") && upload instanceof File && upload.size > 0 ? upload : null;
-  if (!cv) {
-    if (isRequired(layout, "cv")) errors.cv = "Please attach your CV.";
-  } else if (cv.size > MAX_CV_BYTES) {
-    errors.cv = "Your CV must be smaller than 4 MB.";
-  } else if (!CV_TYPES.includes(cv.type)) {
-    errors.cv = "Upload a PDF or Word document.";
+  if (shown(layout, "cv") && upload instanceof File && upload.size > 0) {
+    errors.cv = "We don't accept uploaded CVs. Please create a standard CV with our CV Maker (/cv-maker).";
   }
   const custom = readCustom(layout, formData, errors);
   if (Object.keys(errors).length > 0) return invalid(errors);
-  if ((cv?.size ?? 0) + custom.bytes > MAX_UPLOAD_BYTES) return { ok: false, message: TOO_LARGE };
+  if (custom.bytes > MAX_UPLOAD_BYTES) return { ok: false, message: TOO_LARGE };
 
   // Only accept applications for jobs that are live and haven't closed.
   const jobSlug = text(formData, "job");
@@ -194,7 +184,7 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
 
   let files;
   try {
-    files = { ...(cv ? { cv: await storeCv(cv) } : {}), ...(await customDoc(custom, "cvs")) };
+    files = { ...(await customDoc(custom, "cvs")) };
   } catch (error) {
     console.error("Couldn't store application files", error);
     return { ok: false, message: UPLOAD_FAILED };
@@ -209,7 +199,7 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
       ...(payOnline ? { applicationFee: usd(pricing.applicationFee), paymentMethod: "Paystack" } : {}),
       ...files,
     },
-    "Thanks for applying! A consultant will review your CV and get back to you within 3 working days.",
+    "Thanks for applying! A consultant will review your application and get back to you within 3 working days.",
     {
       kind: "job application",
       inbox: "applications",

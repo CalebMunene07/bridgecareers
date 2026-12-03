@@ -51,8 +51,8 @@ export const defaultPricing: Pricing = {
   vatRate: 0,
   returnTripFee: 0,
   processingTime: "15 – 20 business days",
-  cvDownloadFee: 13.99,
-  applicationFee: 9.99,
+  cvDownloadFee: 9.99,
+  applicationFee: 0,
   paymentMethods: [
     { id: "Card", label: "Visa card", note: "Credit / Debit", mark: "VISA · MC · AMEX" },
     { id: "Skrill", label: "Skrill", note: "", mark: "SKRILL" },
@@ -88,7 +88,7 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 export function visaQuote(p: Pricing, origin: string, destination: string, visaType: string) {
   const countryFee = visaTypesFor(p, destination).find((v) => v.name === visaType)?.fee ?? 0;
   const fixed = feesTotal(p.visaFees);
- const ticket = 0;
+  const ticket = routeFee(p.routeFees, origin, destination);
   const subtotal = cents(countryFee + fixed + ticket);
   const vat = cents((subtotal * (p.vatRate || 0)) / 100);
   return { countryFee, fixed, ticket, subtotal, vat, total: cents(subtotal + vat) };

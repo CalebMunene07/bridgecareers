@@ -42,7 +42,10 @@ const label = "block text-xs font-semibold text-slate-700";
 function loadDraft(): CvData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...emptyCv, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = JSON.parse(raw);
+      return { ...emptyCv, ...saved, personal: { ...emptyCv.personal, ...saved.personal } };
+    }
   } catch {
     // Storage unavailable or corrupt: start fresh.
   }
@@ -166,6 +169,38 @@ export function CvBuilder({
     }
   }, [cv]);
 
+  const [photoError, setPhotoError] = useState("");
+
+  // Crops the picture to passport proportions (3:4) and shrinks it so the CV stays small.
+  function pickPhoto(file: File | undefined) {
+    setPhotoError("");
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setPhotoError(L("Please choose an image file (JPG or PNG)."));
+    if (file.size > 8 * 1024 * 1024) return setPhotoError(L("That photo is too large. Choose one under 8 MB."));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const W = 300;
+      const H = 400;
+      const scale = Math.max(W / img.width, H / img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return setPhotoError(L("We couldn't read that photo. Try another one."));
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(img, (W - img.width * scale) / 2, (H - img.height * scale) / 2, img.width * scale, img.height * scale);
+      URL.revokeObjectURL(url);
+      setCv((c) => ({ ...c, personal: { ...c.personal, photo: canvas.toDataURL("image/jpeg", 0.82) } }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setPhotoError(L("We couldn't read that photo. Try another one."));
+    };
+    img.src = url;
+  }
+
   const setPersonal = (key: keyof CvData["personal"]) => (value: string) =>
     setCv((c) => ({ ...c, personal: { ...c.personal, [key]: value } }));
 
@@ -256,12 +291,50 @@ export function CvBuilder({
         <div role="tabpanel" className="mt-6 space-y-4">
           {tab === "personal" && (
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex items-center gap-4 sm:col-span-2">
+                <div className="flex h-[120px] w-[90px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50 text-center text-[10px] text-slate-400">
+                  {cv.personal.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={cv.personal.photo} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    "35 × 45 mm"
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">{L("Passport-size photo")}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {L("Use a recent passport-style photo (35 × 45 mm): plain light background, face clearly visible. JPG or PNG.")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <label className="cursor-pointer rounded-full bg-brand px-4 py-1.5 text-xs font-bold text-white hover:bg-brand-dark">
+                      {L(cv.personal.photo ? "Change photo" : "Upload photo")}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        onChange={(e) => {
+                          pickPhoto(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {cv.personal.photo && (
+                      <button type="button" onClick={() => setPersonal("photo")("")} className="rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-700 hover:border-red-400 hover:text-red-600">
+                        {L("Remove photo")}
+                      </button>
+                    )}
+                  </div>
+                  {photoError && <p className="mt-1.5 text-xs font-medium text-red-600">{photoError}</p>}
+                </div>
+              </div>
               <Field id="name" text={L("Full name")} value={cv.personal.name} onChange={setPersonal("name")} />
               <Field id="title" text={L("Job title")} value={cv.personal.title} onChange={setPersonal("title")} placeholder={L("e.g. Registered Nurse")} />
               <Field id="email" text={L("Email")} type="email" value={cv.personal.email} onChange={setPersonal("email")} />
               <Field id="phone" text={L("Phone")} type="tel" value={cv.personal.phone} onChange={setPersonal("phone")} />
               <Field id="location" text={L("Location")} value={cv.personal.location} onChange={setPersonal("location")} placeholder={L("City, country")} />
               <Field id="website" text={L("LinkedIn or website")} value={cv.personal.website} onChange={setPersonal("website")} />
+              <Field id="dateOfBirth" text={L("Date of birth")} type="date" value={cv.personal.dateOfBirth} onChange={setPersonal("dateOfBirth")} />
+              <Field id="nationality" text={L("Nationality")} value={cv.personal.nationality} onChange={setPersonal("nationality")} />
               <div className="sm:col-span-2">
                 <Field
                   id="summary"

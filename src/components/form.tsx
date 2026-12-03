@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { FormState } from "@/app/actions";
 
 export type Field = {
@@ -14,6 +14,8 @@ export type Field = {
   defaultValue?: string;
   hint?: string;
   full?: boolean; // span both columns
+  /** A file field that turns every upload away and sends the applicant somewhere else instead. */
+  reject?: { message: string; href: string; linkLabel: string };
 };
 
 export const inputClass =
@@ -33,6 +35,7 @@ export function Form({
   ui?: { submitted: string; sending: string; select: string; pay?: string };
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: false, message: "" });
+  const [turnedAway, setTurnedAway] = useState<Record<string, boolean>>({});
 
   // After a fee-based form is saved, go straight to the secure payment page.
   useEffect(() => {
@@ -101,17 +104,34 @@ export function Form({
                 defaultValue={undefined}
                 type="file"
                 accept={field.accept}
+                onChange={
+                  field.reject
+                    ? (e) => {
+                        const has = (e.currentTarget.files?.length ?? 0) > 0;
+                        if (has) e.currentTarget.value = "";
+                        setTurnedAway((t) => ({ ...t, [field.name]: has }));
+                      }
+                    : undefined
+                }
                 className={`${common.className} file:mr-3 file:rounded-md file:border-0 file:bg-brand/10 file:px-3 file:py-1 file:text-sm file:font-semibold file:text-brand`}
               />
             ) : (
               <input type={field.type ?? "text"} {...common} />
+            )}
+            {field.reject && (turnedAway[field.name] || error) && (
+              <div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                {field.reject.message}{" "}
+                <a href={field.reject.href} className="font-semibold text-brand underline">
+                  {field.reject.linkLabel} →
+                </a>
+              </div>
             )}
             {field.hint && !error && (
               <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-500">
                 {field.hint}
               </p>
             )}
-            {error && (
+            {error && !field.reject && (
               <p id={`${id}-error`} className="mt-1.5 text-sm text-red-600">
                 {error}
               </p>
