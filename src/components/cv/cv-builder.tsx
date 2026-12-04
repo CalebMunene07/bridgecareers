@@ -25,16 +25,6 @@ import type { Pricing } from "@/lib/pricing";
 const STORAGE_KEY = "bridge-cv-draft";
 const UNLOCK_KEY = "bridge-cv-unlock";
 
-const tabs = [
-  { id: "personal", label: "Personal" },
-  { id: "experience", label: "Experience" },
-  { id: "education", label: "Education" },
-  { id: "skills", label: "Skills" },
-  { id: "extras", label: "Languages & certificates" },
-  { id: "design", label: "Design" },
-] as const;
-type Tab = (typeof tabs)[number]["id"];
-
 const input =
   "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 const label = "block text-xs font-semibold text-slate-700";
@@ -146,7 +136,6 @@ export function CvBuilder({
   const price = `USD ${pricing.cvDownloadFee}`;
   const paymentMethods = pricing.paymentMethods;
   const [cv, setCv] = useState<CvData>(loadDraft);
-  const [tab, setTab] = useState<Tab>("personal");
   const [skillDraft, setSkillDraft] = useState("");
   const [consent, setConsent] = useState(false);
   const [sendState, setSendState] = useState<FormState | null>(null);
@@ -271,25 +260,10 @@ export function CvBuilder({
         </div>
         <p className="mt-1 text-sm text-slate-500">{L("Your draft saves automatically in this browser.")}</p>
 
-        <div role="tablist" aria-label={L("CV sections")} className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              type="button"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
-                tab === t.id ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              {L(t.label)}
-            </button>
-          ))}
-        </div>
-
-        <div role="tabpanel" className="mt-6 space-y-4">
-          {tab === "personal" && (
+        <div className="mt-6 space-y-10">
+          <section aria-labelledby="sec-personal" className="space-y-4">
+            <h2 id="sec-personal" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Personal")}</h2>
+          {(
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-center gap-4 sm:col-span-2">
                 <div className="flex h-[120px] w-[90px] shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50 text-center text-[10px] text-slate-400">
@@ -363,8 +337,11 @@ export function CvBuilder({
               </div>
             </div>
           )}
+          </section>
 
-          {tab === "experience" && (
+          <section aria-labelledby="sec-experience" className="space-y-4 border-t border-slate-200 pt-8">
+            <h2 id="sec-experience" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Experience")}</h2>
+          {(
             <>
               {cv.experience.map((e, i) => {
                 const set = (values: Partial<Experience>) => updateList("experience", (l) => patch(l, e.id, values));
@@ -425,8 +402,11 @@ export function CvBuilder({
               </button>
             </>
           )}
+          </section>
 
-          {tab === "education" && (
+          <section aria-labelledby="sec-education" className="space-y-4 border-t border-slate-200 pt-8">
+            <h2 id="sec-education" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Education")}</h2>
+          {(
             <>
               {cv.education.map((d, i) => {
                 const set = (values: Partial<Education>) => updateList("education", (l) => patch(l, d.id, values));
@@ -466,8 +446,11 @@ export function CvBuilder({
               </button>
             </>
           )}
+          </section>
 
-          {tab === "skills" && (
+          <section aria-labelledby="sec-skills" className="space-y-4 border-t border-slate-200 pt-8">
+            <h2 id="sec-skills" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Skills")}</h2>
+          {(
             <div>
               <label htmlFor="skill" className={label}>{L("Add a skill")}</label>
               <div className="mt-1 flex gap-2">
@@ -506,8 +489,11 @@ export function CvBuilder({
               {cv.skills.length === 0 && <p className="mt-3 text-sm text-slate-500">{L("Add 5–10 skills that match the jobs you want.")}</p>}
             </div>
           )}
+          </section>
 
-          {tab === "extras" && (
+          <section aria-labelledby="sec-extras" className="space-y-4 border-t border-slate-200 pt-8">
+            <h2 id="sec-extras" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Languages & certificates")}</h2>
+          {(
             <div className="space-y-8">
               <div className="space-y-3">
                 <h2 className="font-bold text-brand-dark">{L("Languages")}</h2>
@@ -568,8 +554,11 @@ export function CvBuilder({
               </div>
             </div>
           )}
+          </section>
 
-          {tab === "design" && (
+          <section aria-labelledby="sec-design" className="space-y-4 border-t border-slate-200 pt-8">
+            <h2 id="sec-design" className="border-b border-slate-200 pb-2 text-lg font-bold text-brand-dark">{L("Design")}</h2>
+          {(
             <div className="space-y-6">
               <fieldset>
                 <legend className={label}>{L("Template")}</legend>
@@ -607,6 +596,7 @@ export function CvBuilder({
               </fieldset>
             </div>
           )}
+          </section>
         </div>
 
         {/* Actions */}
