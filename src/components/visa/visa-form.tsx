@@ -18,7 +18,7 @@ import {
 } from "@/components/visa/form-parts";
 import { countryNames, dialOptions, findCountry } from "@/lib/countries";
 import { CUSTOM_FILE_TYPES, customIn, getFormDef, isRequired, shown, type FormLayout } from "@/lib/forms";
-import { asksEmployment, ROUTE_FEES_NOTE, routeFeesVars, visaQuote, visaTypesFor, type Pricing } from "@/lib/pricing";
+import { asksEmployment, visaQuote, visaTypesFor, type Pricing } from "@/lib/pricing";
 import {
   applicantCounts,
   DOC_ACCEPT,
@@ -137,8 +137,7 @@ export function VisaForm({
   const docSize = [...Object.values(docs), ...Object.values(extraFiles)].reduce((sum, f) => sum + (f?.size ?? 0), 0);
   const countryVisas = visaTypesFor(pricing, values.country);
   const quote = visaQuote(pricing, values.originCountry, values.country, values.visaType);
-  const ticketFee = quote.ticket;
-  const total = values.country && ticketFee ? quote.total : null;
+  const total = values.country && values.visaType ? quote.total : null;
 
 
   const show = (key: string) => shown(layout, key);
@@ -162,9 +161,8 @@ export function VisaForm({
         {pricing.visaFees.map((f) => (
           <SummaryRow key={f.label} label={L(f.label)} value={usd(f.amount)} />
         ))}
-        <SummaryRow label={L("Air ticket booking fee")} value={ticketFee ? usd(ticketFee) : L("Select origin")} />
         {pricing.vatRate > 0 && total ? <SummaryRow label={`${L("VAT")} (${pricing.vatRate}%)`} value={usd(quote.vat)} /> : null}
-        <SummaryRow label={L("Total amount")} value={total ? usd(total) : L("Select origin")} strong />
+        <SummaryRow label={L("Total amount")} value={total ? usd(total) : L("Select visa type")} strong />
       </dl>
       <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
         <Icon name="shield" className="h-4 w-4 text-brand" />
@@ -572,21 +570,6 @@ export function VisaForm({
               )}
               {customFor("travel")}
 
-              <div className="rounded-xl border border-accent/60 bg-accent/10 p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">{L("Air ticket booking fee")}</span>
-                  <strong className="text-lg text-brand-dark">{ticketFee ? usd(ticketFee) : L("Select an origin")}</strong>
-                </div>
-                <p className="mt-2 text-sm text-slate-700">
-                  {L(
-                    "This route-based booking service fee is for {from} to {to}. It excludes the airline ticket price and updates when either country changes.",
-                    { from: values.originCountry ? L(values.originCountry) : L("your departure country"), to: L(values.country) },
-                  )}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {L(ROUTE_FEES_NOTE, routeFeesVars(pricing.routeFees))}
-                </p>
-              </div>
 
               <dl className="grid gap-3 rounded-xl ring-1 ring-slate-200 sm:grid-cols-3">
                 {[
@@ -720,8 +703,8 @@ export function VisaForm({
                 title={L("Payment")}
                 text={
                   onlinePayment
-                    ? L("You'll pay your visa application and air ticket booking fees securely on Paystack right after you submit.")
-                    : L("Choose how you'd like to pay your visa application and air ticket booking fees.")
+                    ? L("You'll pay your visa application fees securely on Paystack right after you submit.")
+                    : L("Choose how you'd like to pay your visa application fees.")
                 }
               />
               <fieldset className={onlinePayment ? "hidden" : undefined}>

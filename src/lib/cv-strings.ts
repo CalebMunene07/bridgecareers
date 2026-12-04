@@ -4,6 +4,7 @@
 export const cvStrings = [
   // Editor
   "CV maker",
+  "Please get your CV first: pay for it with the button above, then send it to Bridge.",
   "Passport-size photo",
   "Upload photo",
   "Change photo",

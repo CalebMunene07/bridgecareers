@@ -1,12 +1,13 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { submitTicketRequest, type FormState } from "@/app/actions";
 import { Icon } from "@/components/icon";
 import { CardHeading, CustomFields, Field, FileBox, makeL, PaymentInstructions, Select, shrinkImage, SummaryRow, TextArea, TextInput } from "@/components/visa/form-parts";
 import { countryNames } from "@/lib/countries";
 import { CUSTOM_FILE_TYPES, isRequired, shown, type FormLayout } from "@/lib/forms";
 import { routeFee, type Pricing } from "@/lib/pricing";
+import { dialOptions } from "@/lib/countries";
 import { DOC_ACCEPT, DOC_TYPES, genders, MAX_UPLOAD_BYTES, passengerFields, travelClasses, usd } from "@/lib/visa";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -14,6 +15,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function TicketForm({ labels, layout, pricing }: { labels: Record<string, string>; layout: FormLayout; pricing: Pricing }) {
   const L = makeL(labels);
   const [state, formAction, pending] = useActionState<FormState, FormData>(submitTicketRequest, { ok: false, message: "" });
+
+  // The request is held until it is paid: go straight to the secure Paystack page.
+  useEffect(() => {
+    if (state.ok && state.redirect) window.location.assign(state.redirect);
+  }, [state.ok, state.redirect]);
   const [v, setV] = useState<Record<string, string>>(() => ({
     from: "",
     to: "",
@@ -23,6 +29,7 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
     passengers: "1",
     travelClass: travelClasses[0],
     email: "",
+    phoneCountry: "",
     phone: "",
     homeAddress: "",
     stayAddress: "",
@@ -86,6 +93,11 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
         </span>
         <h2 className="mt-5 text-2xl font-bold text-brand-dark">{L("Request received")}</h2>
         <p className="mt-3 text-slate-600">{state.message}</p>
+        {state.redirect && (
+          <a href={state.redirect} className="mt-6 inline-block rounded-full bg-brand px-6 py-3 font-semibold text-white hover:bg-brand-dark">
+            {L("Continue to payment")}
+          </a>
+        )}
       </div>
     );
   }
@@ -196,9 +208,19 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
             </Field>
           )}
           {show("phone") && (
-            <Field id="phone" label={L("Phone (with country code)")} required={req("phone")} error={errors.phone}>
-              <TextInput id="phone" type="tel" value={v.phone} onChange={set("phone")} error={errors.phone} placeholder="+254…" autoComplete="tel" />
-            </Field>
+            <div>
+              <p className="text-sm font-medium text-slate-800">
+                {L("Phone number")}
+                {req("phone") && <span className="text-brand"> *</span>}
+              </p>
+              <div className="mt-1.5 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                <label htmlFor="phoneCountry" className="sr-only">{L("Country code")}</label>
+                <Select id="phoneCountry" value={v.phoneCountry} onChange={set("phoneCountry")} error={errors.phoneCountry} placeholder={L("Code")} options={dialOptions} />
+                <label htmlFor="phone" className="sr-only">{L("Phone number")}</label>
+                <TextInput id="phone" type="tel" value={v.phone} onChange={set("phone")} error={errors.phone} placeholder={L("Enter phone number")} autoComplete="tel-national" />
+              </div>
+              {(errors.phoneCountry || errors.phone) && <p className="mt-1.5 text-sm text-red-600">{errors.phoneCountry || errors.phone}</p>}
+            </div>
           )}
           {show("homeAddress") && (
             <Field id="homeAddress" label={L("Home address")} required={req("homeAddress")} error={errors.homeAddress}>
@@ -255,7 +277,7 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
             disabled={pending}
             className="w-full rounded-full bg-brand px-8 py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
           >
-            {pending ? L("Sending…") : L("Request flight options")} →
+            {pending ? L("Sending…") : fee > 0 ? L("Pay and request flight options") : L("Request flight options")} →
           </button>
         </div>
       </form>

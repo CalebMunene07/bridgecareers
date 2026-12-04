@@ -237,8 +237,14 @@ export function CvBuilder({
 
   function send() {
     setSendState(null);
+    if (!unlocked) {
+      // Not paid for yet: send the visitor to the payment button instead of submitting.
+      setSendState({ ok: false, message: L("Please get your CV first: pay for it with the button above, then send it to Bridge.") });
+      document.getElementById("cv-pay")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     startSending(async () => {
-      setSendState(await submitCv(cv, consent));
+      setSendState(await submitCv(cv, consent, loadUnlock()));
     });
   }
 
@@ -600,7 +606,7 @@ export function CvBuilder({
         </div>
 
         {/* Actions */}
-        <div className="mt-10 rounded-2xl bg-muted p-6">
+        <div id="cv-pay" className="mt-10 scroll-mt-24 rounded-2xl bg-muted p-6">
           <h2 className="font-bold text-brand-dark">{L("Finished?")}</h2>
           {unlocked ? (
             <>

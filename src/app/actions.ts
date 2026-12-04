@@ -39,6 +39,7 @@ export type FormState = {
   redirect?: string;
 };
 
+const PAYMENT_UNAVAILABLE = "Online payment isn't available right now, so your request wasn't submitted. Please try again in a little while.";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function text(formData: FormData, key: string) {
@@ -311,7 +312,18 @@ async function subscribeNewsletterImpl(_prev: FormState, formData: FormData): Pr
   return save(collections.newsletter, fields(formData, ["email"]), "You're subscribed. Thanks!");
 }
 
-async function submitCvImpl(cv: unknown, consent: boolean): Promise<FormState> {
+async function submitCvImpl(cv: unknown, consent: boolean, unlockCode: string): Promise<FormState> {
+  const code = normalizeUnlockCode(unlockCode);
+  let paid = false;
+  if (code) {
+    try {
+      paid = !!(await (await getDb()).collection(collections.cvDownloads).findOne({ unlockCode: code, awaitingPayment: { $ne: true } }, { projection: { _id: 1 } }));
+    } catch (error) {
+      console.error("Couldn't check CV unlock code", error);
+      return { ok: false, message: "Something went wrong. Please try again in a moment." };
+    }
+  }
+  if (!paid) return { ok: false, message: "Please get your CV first: pay for it with the button above, then send it to Bridge." };
   if (!consent) return { ok: false, message: "Please agree to share your CV with Bridge Careers Global." };
   if (typeof cv !== "object" || cv === null) return { ok: false, message: "Your CV is empty." };
 
@@ -475,7 +487,6 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
   const fees = [
     `${text(formData, "visaType")} fee (${country}): ${usd(quote.countryFee)}`,
     ...pricing.visaFees.map((f) => `${f.label}: ${usd(f.amount)}`),
-    `Air ticket booking fee (${origin} → ${country}): ${usd(quote.ticket)}`,
     ...(pricing.vatRate > 0 ? [`VAT (${pricing.vatRate}%): ${usd(quote.vat)}`] : []),
     `Total: ${usd(quote.total)}`,
   ].join("\n");
@@ -490,6 +501,7 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
     return { ok: false, message: "We couldn't upload your documents. Please try again in a moment." };
   }
 
+  if (quote.total > 0 && !online) return { ok: false, message: PAYMENT_UNAVAILABLE };
   return save(
     collections.visaApplications,
     {
@@ -532,6 +544,8 @@ async function submitVisaApplicationImpl(_prev: FormState, formData: FormData): 
 async function submitTicketRequestImpl(_prev: FormState, formData: FormData): Promise<FormState> {
   const [layout, pricing] = await Promise.all([getFormLayout("ticket"), getPricing()]);
   const errors = validate(formData, requiredFields(layout, "ticket", ["passportFile", "passengerDetails"]));
+  if (isRequired(layout, "phone") && !text(formData, "phoneCountry")) errors.phoneCountry = "Choose your country code.";
+  checkCountry(formData, errors, "phoneCountry", countryNames);
   const tripType = text(formData, "tripType") === "return" ? "return" : "one-way";
   if (tripType === "one-way") delete errors.returnDate; // a one-way ticket has no return date, even if the form marks the field required
   checkDates(formData, errors, tripType === "return" ? ["departDate", "returnDate"] : ["departDate"]);
@@ -584,11 +598,17 @@ async function submitTicketRequestImpl(_prev: FormState, formData: FormData): Pr
 
   const from = text(formData, "from");
   const to = text(formData, "to");
-  const fee = usd(routeFee(pricing.routeFees, from, to) + (tripType === "return" ? pricing.returnTripFee : 0));
+  const feeUsd = routeFee(pricing.routeFees, from, to) + (tripType === "return" ? pricing.returnTripFee : 0);
+  const fee = usd(feeUsd);
+  const online = await paystackEnabled();
+  if (feeUsd > 0 && !online) return { ok: false, message: PAYMENT_UNAVAILABLE };
+  const phone = `${findCountry(text(formData, "phoneCountry"))?.dial ?? ""} ${text(formData, "phone")}`.trim();
   return save(
     collections.ticketRequests,
     {
-      ...fields(formData, ["from", "to", "departDate", "passengers", "travelClass", "email", "phone", "homeAddress", "stayAddress", "notes"]),
+      ...fields(formData, ["from", "to", "departDate", "passengers", "travelClass", "email", "homeAddress", "stayAddress", "notes"]),
+      phone,
+      ...(online && feeUsd > 0 ? { paymentMethod: "Paystack" } : {}),
       passengerList: people,
       passengerDetails: people
         .map((p, i) => `${i + 1}. ${p.name} – born ${p.birthDate}, ${p.gender}, ${p.nationality}; passport ${p.passportNumber} (${p.passportCountry}), expires ${p.passportExpiry}`)
@@ -599,7 +619,7 @@ async function submitTicketRequestImpl(_prev: FormState, formData: FormData): Pr
       bookingFee: fee,
       ...stored,
     },
-    "Booking request received. Our travel team will confirm availability and fare options by email.",
+    "Payment received and booking request submitted. Our travel team will confirm availability and fare options by email.",
     {
       kind: "air ticket request",
       inbox: "tickets",
@@ -611,7 +631,7 @@ async function submitTicketRequestImpl(_prev: FormState, formData: FormData): Pr
         ["Passenger details", people.map((p, i) => `${i + 1}. ${p.name}, born ${p.birthDate}, ${p.gender}, ${p.nationality}, passport ${p.passportNumber} (${p.passportCountry}) exp ${p.passportExpiry}`).join("\n")],
         ["Class", text(formData, "travelClass")],
         ["Email", text(formData, "email")],
-        ["Phone", text(formData, "phone")],
+        ["Phone", phone],
         ["Home address", text(formData, "homeAddress")],
         ["Address at destination", text(formData, "stayAddress")],
         ["Booking fee quoted", fee],
@@ -619,6 +639,9 @@ async function submitTicketRequestImpl(_prev: FormState, formData: FormData): Pr
         ...customAlert(custom),
       ],
     },
+    online && feeUsd > 0
+      ? { kind: "form", inbox: "tickets", email: text(formData, "email"), amountUsd: feeUsd, description: `Air ticket booking – ${from} → ${to}` }
+      : undefined,
   );
 }
 
@@ -708,8 +731,8 @@ export async function subscribeNewsletter(prev: FormState, formData: FormData) {
   return localize(await subscribeNewsletterImpl(prev, formData));
 }
 
-export async function submitCv(cv: unknown, consent: boolean) {
-  return localize(await submitCvImpl(cv, consent));
+export async function submitCv(cv: unknown, consent: boolean, unlockCode: string) {
+  return localize(await submitCvImpl(cv, consent, unlockCode));
 }
 
 export async function requestCvDownload(cv: unknown, email: string, paymentMethod: string) {
