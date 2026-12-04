@@ -1,9 +1,9 @@
 {
   "components/cv/cv-builder-loader.tsx -> @/components/cv/cv-builder": {
-    "id": 527,
+    "id": 579,
     "files": [
       "static/chunks/8500-f4d7bfbe7500f274.js",
-      "static/chunks/527.a2a5e235f6ac8418.js"
+      "static/chunks/579.f6ed82ba5700d465.js"
     ]
   }
 }
