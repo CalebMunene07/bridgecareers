@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { after } from "next/server";
 import { storeFile } from "@/lib/cv-storage";
 import { countryNames, findCountry } from "@/lib/countries";
+import { cvMissing, type CvData } from "@/lib/cv";
 import { collections, DatabaseNotConfiguredError, getDb } from "@/lib/db";
 import { CUSTOM_FILE_TYPES, getFormDef, isRequired, shown, type FormId, type FormLayout } from "@/lib/forms";
 import { getFormLayout } from "@/lib/forms-repo";
@@ -160,27 +161,28 @@ async function save(collection: string, doc: Record<string, unknown>, success: s
 
 async function submitApplicationImpl(_prev: FormState, formData: FormData): Promise<FormState> {
   const layout = await getFormLayout("application");
-  const errors = validate(formData, requiredFields(layout, "application", ["cv"]));
+  const errors = validate(formData, requiredFields(layout, "application", ["cv", "coverLetter"]));
+  if (isRequired(layout, "phone") && !text(formData, "phoneCountry")) errors.phoneCountry = "Choose your country code.";
+  checkCountry(formData, errors, "phoneCountry", countryNames);
+  if (text(formData, "consent") !== "yes") errors.consent = "Please agree so we can prepare and submit your application.";
 
-  // Uploaded CVs are never accepted. The applicant makes a standard CV with the (paid) CV Maker and enters the code it gives them.
-  const upload = formData.get("cv");
-  if (upload instanceof File && upload.size > 0) {
-    errors.cv = "We don't accept uploaded CVs. Please create a standard CV with our CV Maker (/cv-maker).";
-  }
-  const cvCode = normalizeUnlockCode(text(formData, "cvCode"));
-  let cvDownloadId: unknown;
-  if (!cvCode) {
-    errors.cvCode = "Enter the CV code you received after making your CV with our CV Maker.";
-  } else if (!errors.cv) {
-    try {
-      const found = await (await getDb())
-        .collection(collections.cvDownloads)
-        .findOne({ unlockCode: cvCode, awaitingPayment: { $ne: true } }, { projection: { _id: 1 } });
-      if (found) cvDownloadId = found._id;
-      else errors.cvCode = "We couldn't find a paid CV with that code. Make your CV with our CV Maker first, then enter the code here.";
-    } catch (error) {
-      console.error("Couldn't check CV code", error);
-      return { ok: false, message: "Something went wrong. Please try again in a moment." };
+  // CV (required) and cover letter (optional): PDF or Word, 4 MB each.
+  const DOC_TYPES = [
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ];
+  const docs: { key: "cv" | "coverLetter"; file: File }[] = [];
+  for (const key of ["cv", "coverLetter"] as const) {
+    const file = formData.get(key);
+    if (!(file instanceof File) || file.size === 0) {
+      if (key === "cv" && isRequired(layout, "cv")) errors.cv = "Please attach your CV.";
+    } else if (!DOC_TYPES.includes(file.type)) {
+      errors[key] = "Upload a PDF or Word file.";
+    } else if (file.size > MAX_UPLOAD_BYTES) {
+      errors[key] = "This file is too large. Please upload one under 4 MB.";
+    } else {
+      docs.push({ key, file });
     }
   }
   const custom = readCustom(layout, formData, errors);
@@ -201,7 +203,7 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
 
   let files;
   try {
-    files = { ...(await customDoc(custom, "cvs")) };
+    files = { ...Object.fromEntries(await Promise.all(docs.map(async (d) => [d.key, await storeFile(d.file, "cvs")]))), ...(await customDoc(custom, "cvs")) };
   } catch (error) {
     console.error("Couldn't store application files", error);
     return { ok: false, message: UPLOAD_FAILED };
@@ -209,16 +211,18 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
   const pricing = await getPricing();
   const applyEmail = text(formData, "email");
   const payOnline = pricing.applicationFee > 0 && (await paystackEnabled());
+  if (pricing.applicationFee > 0 && !payOnline) return { ok: false, message: PAYMENT_UNAVAILABLE };
+  const phone = `${findCountry(text(formData, "phoneCountry"))?.dial ?? ""} ${text(formData, "phone")}`.trim();
   return save(
     collections.applications,
     {
-      ...fields(formData, ["job", "name", "email", "phone", "location", "message"]),
-      cvCode,
-      cvDownloadId,
+      ...fields(formData, ["job", "name", "email", "location", "message"]),
+      phone,
+      consent: "Agreed to let Bridge Careers prepare the standard CV and cover letter and submit the application within 24 hours",
       ...(payOnline ? { applicationFee: usd(pricing.applicationFee), paymentMethod: "Paystack" } : {}),
       ...files,
     },
-    "Thanks for applying! A consultant will review your application and get back to you within 3 working days.",
+    "Payment received. Thanks for applying! Our professionals will prepare your standard CV and cover letter and submit your application within 24 hours.",
     {
       kind: "job application",
       inbox: "applications",
@@ -226,13 +230,13 @@ async function submitApplicationImpl(_prev: FormState, formData: FormData): Prom
         ["Job", jobSlug || "General application"],
         ["Name", text(formData, "name")],
         ["Email", text(formData, "email")],
-        ["Phone", text(formData, "phone")],
-        ["CV Maker code", cvCode],
+        ["Phone", phone],
+        ["Consent", "Agreed: prepare the standard CV and cover letter and submit within 24 hours"],
         ...customAlert(custom),
       ],
     },
     payOnline
-      ? { kind: "form", inbox: "applications", email: applyEmail, amountUsd: pricing.applicationFee, description: `Job application fee${jobSlug ? ` – ${jobSlug}` : ""}` }
+      ? { kind: "form", inbox: "applications", email: applyEmail, amountUsd: pricing.applicationFee, description: `CV and cover letter preparation${jobSlug ? ` – ${jobSlug}` : ""}` }
       : undefined,
   );
 }
@@ -367,6 +371,8 @@ async function requestCvDownloadImpl(cv: unknown, email: string, paymentMethod: 
   const fullName = typeof name === "string" ? name.trim().slice(0, 200) : "";
   const to = email.trim().slice(0, 320);
   if (!fullName) return { ok: false, message: "Add your full name to your CV first." };
+  const missing = cvMissing(cv as CvData);
+  if (missing.length > 0) return { ok: false, message: `Please complete your CV first. Missing: ${missing.join("; ")}.` };
   if (!EMAIL_RE.test(to)) return { ok: false, message: "Enter a valid email address." };
   const [pricing, online] = await Promise.all([getPricing(), paystackEnabled()]);
   if (!online && !pricing.paymentMethods.some((m) => m.id === paymentMethod)) return { ok: false, message: "Choose a payment method." };

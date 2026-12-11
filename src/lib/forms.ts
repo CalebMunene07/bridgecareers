@@ -137,7 +137,9 @@ export const formDefs: FormDef[] = [
       { key: "email", label: "Email", required: true },
       { key: "phone", label: "Phone", required: true },
       { key: "location", label: "Current location", required: false },
-      { key: "message", label: "Cover note", required: false },
+      { key: "cv", label: "CV (PDF or Word, max 4 MB)", required: true },
+      { key: "coverLetter", label: "Cover letter (PDF or Word, max 4 MB)", required: false },
+      { key: "message", label: "Notes", required: false },
     ],
   },
   {

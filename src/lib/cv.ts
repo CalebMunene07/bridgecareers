@@ -138,3 +138,33 @@ export function dateRange(start: string, end: string, current: boolean, present 
   if (start && to) return `${start} – ${to}`;
   return start || to || "";
 }
+
+/**
+ * What is still missing before a CV can be bought or sent: every field must be filled in.
+ * Only the website and the certifications are optional.
+ */
+export function cvMissing(cv: CvData): string[] {
+  const p = cv.personal ?? ({} as CvData["personal"]);
+  const missing: string[] = [];
+  const need = (value: string | undefined, label: string) => {
+    if (!value || !value.trim()) missing.push(label);
+  };
+  need(p.photo, "Passport-size photo");
+  need(p.name, "Full name");
+  need(p.title, "Professional title");
+  need(p.email, "Email");
+  need(p.phone, "Phone");
+  need(p.location, "Location");
+  need(p.dateOfBirth, "Date of birth");
+  need(p.nationality, "Nationality");
+  need(p.summary, "Professional summary");
+  if (!cv.experience?.length) missing.push("At least one work experience");
+  else if (cv.experience.some((e) => !e.role?.trim() || !e.company?.trim() || !e.start?.trim() || (!e.current && !e.end?.trim()) || !e.description?.trim()))
+    missing.push("Complete every work experience (job title, company, dates and what you did)");
+  if (!cv.education?.length) missing.push("At least one education entry");
+  else if (cv.education.some((d) => !d.qualification?.trim() || !d.school?.trim() || !d.start?.trim() || !d.end?.trim()))
+    missing.push("Complete every education entry (qualification, school and dates)");
+  if (!cv.skills?.length) missing.push("At least one skill");
+  if (!cv.languages?.length) missing.push("At least one language");
+  return missing;
+}

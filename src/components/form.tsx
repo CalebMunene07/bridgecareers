@@ -2,11 +2,12 @@
 
 import { useActionState, useEffect, useState } from "react";
 import type { FormState } from "@/app/actions";
+import { dialOptions } from "@/lib/countries";
 
 export type Field = {
   name: string;
   label: string;
-  type?: "text" | "email" | "tel" | "number" | "date" | "file" | "textarea" | "select" | "section";
+  type?: "text" | "email" | "tel" | "number" | "date" | "file" | "textarea" | "select" | "section" | "phone" | "checkbox";
   required?: boolean;
   options?: (string | { value: string; label: string })[];
   placeholder?: string;
@@ -36,7 +37,7 @@ export function Form({
   fields: Field[];
   submitLabel: string;
   hidden?: Record<string, string>;
-  ui?: { submitted: string; sending: string; select: string; pay?: string };
+  ui?: { submitted: string; sending: string; select: string; pay?: string; code?: string };
 }) {
   const [state, formAction, pending] = useActionState(action, { ok: false, message: "" });
   const storageFields = fields.filter((f) => f.storageKey);
@@ -95,6 +96,20 @@ export function Form({
           className: `${inputClass} ${error ? "border-red-500" : ""}`,
         };
 
+        if (field.type === "checkbox") {
+          return (
+            <div key={field.name} className="sm:col-span-2">
+              <label className={`flex items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-800 ring-1 ${error ? "ring-red-400" : "ring-slate-200"}`}>
+                <input id={id} type="checkbox" name={field.name} value="yes" aria-invalid={error ? true : undefined} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--brand)]" />
+                <span>
+                  {field.label}
+                  {field.required && <span className="text-red-600"> *</span>}
+                </span>
+              </label>
+              {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
+            </div>
+          );
+        }
         return (
           <div key={field.name} className={field.full || field.type === "textarea" ? "sm:col-span-2" : ""}>
             <label htmlFor={id} className="text-sm font-medium text-slate-800">
@@ -120,6 +135,24 @@ export function Form({
                   );
                 })}
               </select>
+            ) : field.type === "phone" ? (
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                <select
+                  name={`${field.name}Country`}
+                  aria-label="Country code"
+                  required={field.required}
+                  defaultValue=""
+                  className={`${inputClass} ${state.errors?.[`${field.name}Country`] ? "border-red-500" : ""}`}
+                >
+                  <option value="">{ui.code ?? "Code"}</option>
+                  {dialOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <input type="tel" autoComplete="tel-national" {...common} />
+              </div>
             ) : field.type === "file" ? (
               <input
                 {...common}
@@ -152,6 +185,9 @@ export function Form({
               <p id={`${id}-hint`} className="mt-1.5 text-xs text-slate-500">
                 {field.hint}
               </p>
+            )}
+            {field.type === "phone" && state.errors?.[`${field.name}Country`] && !error && (
+              <p className="mt-1.5 text-sm text-red-600">{state.errors[`${field.name}Country`]}</p>
             )}
             {error && !field.reject && (
               <p id={`${id}-error`} className="mt-1.5 text-sm text-red-600">

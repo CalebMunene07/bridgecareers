@@ -38,6 +38,26 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
     ...Object.fromEntries(layout.custom.map((c) => [c.key, ""])),
   }));
   // Uploads: the passport ("passportFile") and any custom file fields.
+  const [codes, setCodes] = useState({ from: "", to: "" });
+  const fareLinks = (() => {
+    const f = codes.from.trim().toUpperCase();
+    const t = codes.to.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(f) || !/^[A-Z]{3}$/.test(t)) return null;
+    const ret = v.tripType === "return" && v.returnDate;
+    const sky = (d: string) => d.slice(2, 4) + d.slice(5, 7) + d.slice(8, 10);
+    const adults = Math.max(1, Number(v.passengers) || 1);
+    const business = /business|first/i.test(v.travelClass);
+    const date = v.departDate;
+    const skyscanner =
+      `https://www.skyscanner.net/transport/flights/${f.toLowerCase()}/${t.toLowerCase()}/` +
+      (date ? `${sky(date)}/` : "") + (date && ret ? `${sky(v.returnDate)}/` : "") +
+      `?adultsv2=${adults}&cabinclass=${business ? "business" : "economy"}&rtn=${ret ? 1 : 0}`;
+    const trip =
+      `https://www.trip.com/flights/showfarefirst?dcity=${f.toLowerCase()}&acity=${t.toLowerCase()}` +
+      (date ? `&ddate=${date}` : "") + (ret ? `&rdate=${v.returnDate}` : "") +
+      `&triptype=${ret ? "rt" : "ow"}&class=${business ? "c" : "y"}&quantity=${adults}`;
+    return { skyscanner, trip };
+  })();
   const [files, setFiles] = useState<Record<string, File | undefined>>({});
   const [fileErrors, setFileErrors] = useState<Record<string, string>>({});
   const set = (key: string) => (value: string) => setV((s) => ({ ...s, [key]: value }));
@@ -169,6 +189,20 @@ export function TicketForm({ labels, layout, pricing }: { labels: Record<string,
               />
             </Field>
           )}
+          <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200 sm:col-span-2">
+            <p className="text-sm font-semibold text-slate-800">{L("Compare live fares (optional)")}</p>
+            <p className="mt-1 text-xs text-slate-600">{L("Enter the 3-letter airport or city codes (for example NBO, LHR, DXB) to see current prices on Skyscanner and Trip.com, then tell us the fare you prefer in the notes.")}</p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <input aria-label={L("From airport code")} placeholder={L("From (e.g. NBO)")} maxLength={3} value={codes.from} onChange={(e) => setCodes((c) => ({ ...c, from: e.target.value.replace(/[^a-zA-Z]/g, "") }))} className="rounded-lg px-3 py-2 text-sm uppercase ring-1 ring-slate-300" />
+              <input aria-label={L("To airport code")} placeholder={L("To (e.g. LHR)")} maxLength={3} value={codes.to} onChange={(e) => setCodes((c) => ({ ...c, to: e.target.value.replace(/[^a-zA-Z]/g, "") }))} className="rounded-lg px-3 py-2 text-sm uppercase ring-1 ring-slate-300" />
+            </div>
+            {fareLinks && (
+              <div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+                <a href={fareLinks.skyscanner} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-white px-4 py-2 text-brand ring-1 ring-brand hover:bg-brand hover:text-white">Skyscanner</a>
+                <a href={fareLinks.trip} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-white px-4 py-2 text-brand ring-1 ring-brand hover:bg-brand hover:text-white">Trip.com</a>
+              </div>
+            )}
+          </div>
           {show("passengerDetails") &&
             Array.from({ length: Number(v.passengers) || 1 }, (_, n) => {
               const i = n + 1;

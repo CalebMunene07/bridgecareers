@@ -43,7 +43,7 @@ export const inboxTypes: InboxType[] = [
       { field: "phone", label: "Phone" },
       { field: "location", label: "Location" },
       { field: "job", label: "Job" },
-      { field: "cvCode", label: "CV Maker code (find the CV under CV downloads)" },
+      { field: "consent", label: "Consent", long: true },
       { field: "message", label: "Cover note", long: true },
       { field: "applicationFee", label: "Application fee" },
       { field: "paymentStatus", label: "Payment status" },
@@ -51,7 +51,7 @@ export const inboxTypes: InboxType[] = [
       { field: "paymentPaidAt", label: "Paid at" },
       { field: "paymentReference", label: "Payment reference" },
     ],
-    files: [{ path: "cv", label: "CV" }],
+    files: [{ path: "cv", label: "CV" }, { path: "coverLetter", label: "Cover letter" }],
   },
   {
     key: "visa",

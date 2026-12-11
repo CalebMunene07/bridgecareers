@@ -22,7 +22,7 @@ export const getPricing = cache(async (): Promise<Pricing> => {
       ...v,
       visaTypes: v.visaTypes?.length ? v.visaTypes.map((t: { name: string; employment: boolean; fee?: number }) => ({ ...t, fee: t.fee ?? 0 })) : defaultPricing.visaTypes,
       routeFees: { ...defaultPricing.routeFees, ...v.routeFees },
-      countryVisas: v.countryVisas ?? [],
+      countryVisas: v.countryVisas?.length ? v.countryVisas : defaultPricing.countryVisas,
       paymentMethods: v.paymentMethods?.length ? v.paymentMethods : defaultPricing.paymentMethods,
     };
   } catch (error) {

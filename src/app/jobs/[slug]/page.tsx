@@ -11,7 +11,6 @@ import { industryName } from "@/lib/industries-repo";
 import { getJobForPage, getPublishedJobs } from "@/lib/jobs-repo";
 import { getLocale, getT } from "@/lib/translate";
 import { getPricing } from "@/lib/pricing-repo";
-import { paystackEnabled } from "@/lib/paystack";
 import { jsonLd, pageMetadata, SITE_NAME, siteUrl } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[slug]">): Promise<Metadata> {
@@ -64,8 +63,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
   const days = daysUntilClose(job);
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const date = (iso: string) => formatPosted(iso, locale);
-  const cvFee = (await getPricing()).cvDownloadFee;
-  const applyFee = open && (await paystackEnabled()) ? (await getPricing()).applicationFee : 0;
+  const applyFee = open ? (await getPricing()).applicationFee : 0;
 
   const related = (await getPublishedJobs()).filter((j) => j.industry === job.industry && j.slug !== job.slug).slice(0, 2);
 
@@ -141,41 +139,38 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
                 <div className="mt-4 rounded-xl bg-white p-4 text-sm text-slate-700 ring-1 ring-slate-200">
                   <p className="font-semibold text-brand-dark">{t("How to apply")}</p>
                   <ol className="mt-2 list-decimal space-y-1 pl-5">
-                    <li>
-                      {t("Uploaded CVs are not accepted. First create your standard CV with our")}{" "}
-                      <Link href="/cv-maker" className="font-semibold text-brand underline">{t("CV Maker")}</Link>{" "}
-                      {t("and pay {fee} to get your CV.", { fee: `USD ${cvFee.toFixed(2)}` })}
-                    </li>
-                    <li>{t("You receive a CV code. Come back here and enter it below, then finish your application.")}</li>
+                    <li>{t("Upload your CV and cover letter. We only accept a standard, modern CV.")}</li>
+                    <li>{t("If yours isn't, our professionals prepare your standard CV and cover letter and submit your application within 24 hours.")}</li>
+                    <li>{t("Pay the {fee} CV and cover letter preparation fee securely online.", { fee: `USD ${applyFee.toFixed(2)}` })}</li>
                   </ol>
                 </div>
-                {applyFee > 0 && (
-                  <p className="mt-2 text-sm font-medium text-brand-dark">
-                    {t("Application fee: {fee}. You'll pay securely online with Paystack after you submit.", { fee: `USD ${applyFee.toFixed(2)}` })}
-                  </p>
-                )}
                 <div className="mt-6">
                   <TForm
                     action={submitApplication}
                     layout={await getFormLayout("application")}
-                    submitLabel={applyFee > 0 ? "Submit and pay" : "Submit application"}
+                    submitLabel={applyFee > 0 ? "Agree, submit and pay" : "Submit application"}
                     hidden={{ job: job.slug }}
                     fields={[
                       { name: "name", label: "Full name", required: true },
                       { name: "email", label: "Email", type: "email", required: true },
-                      { name: "phone", label: "Phone", type: "tel", required: true },
+                      { name: "phone", label: "Phone", type: "phone", required: true },
                       { name: "location", label: "Current location" },
                       {
-                        name: "cvCode",
-                        label: "Your CV Maker code",
-                        placeholder: "XXXX-XXXX-XXXX",
+                        name: "cv",
+                        label: "Your CV",
+                        type: "file",
+                        accept: ".pdf,.doc,.docx",
                         required: true,
-                        full: true,
-                        storageKey: "bridge-cv-unlock",
-                        link: { href: "/cv-maker", label: "Make my CV" },
-                        hint: "We don't accept uploaded CVs. Make your CV with our CV Maker and pay for it; the code you receive goes here.",
+                        hint: "PDF or Word, max 4 MB. We only accept a standard, modern CV; if yours isn't one, we prepare it for you.",
                       },
-                      { name: "message", label: "Cover note", type: "textarea" },
+                      { name: "coverLetter", label: "Your cover letter", type: "file", accept: ".pdf,.doc,.docx", hint: "PDF or Word, max 4 MB (optional)." },
+                      { name: "message", label: "Notes", type: "textarea" },
+                      {
+                        name: "consent",
+                        type: "checkbox",
+                        required: true,
+                        label: "I agree to proceed with my application and allow Bridge Careers professionals to prepare my standard CV and cover letter and submit my application within 24 hours.",
+                      },
                     ]}
                   />
                 </div>

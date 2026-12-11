@@ -9,6 +9,7 @@ import { CvPreview } from "@/components/cv/cv-preview";
 import type { CvLabels } from "@/lib/cv-strings";
 import {
   cvAccents,
+  cvMissing,
   cvTemplates,
   emptyCv,
   exampleCv,
@@ -212,6 +213,11 @@ export function CvBuilder({
 
   function requestDownload() {
     setBuyState(null);
+    const missing = cvMissing(cv);
+    if (missing.length > 0) {
+      setBuyState({ ok: false, message: `${L("Please complete your CV first. Missing:")} ${missing.map((m) => L(m)).join("; ")}.` });
+      return;
+    }
     startPaying(async () => {
       const result = await requestCvDownload(cv, buyEmail ?? cv.personal.email, buyMethod);
       setBuyState(result);

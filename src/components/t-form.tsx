@@ -47,7 +47,7 @@ export async function TForm({
       action={action}
       hidden={hidden}
       submitLabel={t(submitLabel)}
-      ui={{ submitted: t("Submitted"), sending: t("Sending…"), select: t("Select…"), pay: t("Continue to payment") }}
+      ui={{ submitted: t("Submitted"), sending: t("Sending…"), select: t("Select…"), code: t("Code"), pay: t("Continue to payment") }}
       fields={fields.map((f) => ({
         ...f,
         label: t(f.label),
