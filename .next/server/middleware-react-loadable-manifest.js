@@ -1,1 +1,1 @@
-self.__REACT_LOADABLE_MANIFEST='{"components/cv/cv-builder-loader.tsx -> @/components/cv/cv-builder":{"id":9416,"files":["static/chunks/8500-f4d7bfbe7500f274.js","static/chunks/9416.0972621856fd64f7.js"]}}';
+self.__REACT_LOADABLE_MANIFEST='{"components/cv/cv-builder-loader.tsx -> @/components/cv/cv-builder":{"id":9542,"files":["static/chunks/8500-f4d7bfbe7500f274.js","static/chunks/9542.47c56a3227bd6997.js"]}}';
