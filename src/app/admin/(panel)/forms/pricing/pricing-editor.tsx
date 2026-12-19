@@ -161,7 +161,7 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
                 ))}
                 <button
                   type="button"
-                  onClick={() => setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: [...x.visas, row({ name: "", fee: "" })] } : x)))}
+                  onClick={() => setCountryVisas((all) => all.map((x) => (x.row === c.row ? { ...x, visas: [...x.visas, row({ name: "", fee: "0" })] } : x)))}
                   className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-brand ring-1 ring-brand hover:bg-brand hover:text-white"
                 >
                   + Add visa
@@ -365,6 +365,13 @@ export function PricingEditor({ pricing }: { pricing: Pricing }) {
         </button>
         <Status state={state} />
       </div>
+      {state.errors && Object.keys(state.errors).length > 0 && (
+        <ul className="space-y-1 rounded-xl bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200">
+          {Object.values(state.errors).map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }

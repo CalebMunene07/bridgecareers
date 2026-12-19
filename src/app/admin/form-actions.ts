@@ -168,7 +168,7 @@ export async function savePricingAction(_prev: ActionState, formData: FormData):
   const visaTypes: VisaTypeOption[] = [];
   const seenTypes = new Set<string>();
   for (const t of Array.isArray(raw.visaTypes) ? (raw.visaTypes as Record<string, unknown>[]) : []) {
-    const name = str(t?.name, 80);
+    const name = str(t?.name, 200);
     if (!name) continue;
     if (seenTypes.has(name.toLowerCase())) {
       errors.visaTypes = `"${name}" is listed twice.`;
@@ -199,7 +199,7 @@ export async function savePricingAction(_prev: ActionState, formData: FormData):
     const list: { name: string; fee: number }[] = [];
     const seenNames = new Set<string>();
     for (const v of Array.isArray(c?.visas) ? (c.visas as Record<string, unknown>[]) : []) {
-      const name = str(v?.name, 80);
+      const name = str(v?.name, 200);
       if (!name && !String(v?.fee ?? "").trim()) continue;
       const fee = amount(v?.fee);
       if (!name || fee === null || seenNames.has(name.toLowerCase())) {
